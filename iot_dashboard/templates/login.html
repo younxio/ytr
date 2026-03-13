@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Login — IoTHub{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <svg width="40" height="40" viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="8" fill="#6366f1"/>
+        <circle cx="9" cy="9" r="3" fill="white" opacity="0.9"/>
+        <circle cx="19" cy="9" r="3" fill="white" opacity="0.6"/>
+        <circle cx="9" cy="19" r="3" fill="white" opacity="0.6"/>
+        <circle cx="19" cy="19" r="3" fill="white" opacity="0.9"/>
+        <line x1="9" y1="9" x2="19" y2="9" stroke="white" stroke-width="1.5" opacity="0.4"/>
+        <line x1="9" y1="19" x2="19" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+        <line x1="9" y1="9" x2="9" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+        <line x1="19" y1="9" x2="19" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+      </svg>
+      <span class="auth-logo-text">IoT<strong>Hub</strong></span>
+    </div>
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="auth-sub">Sign in to your dashboard</p>
+
+    {% if error %}
+    <div class="auth-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/login" class="auth-form">
+      <label>
+        <span>Username or Email</span>
+        <input type="text" name="identifier" placeholder="you@example.com" required autofocus>
+      </label>
+      <label>
+        <span>Password</span>
+        <div class="pw-wrap">
+          <input type="password" name="password" id="pw" placeholder="••••••••" required>
+          <button type="button" class="pw-toggle" onclick="togglePw()">Show</button>
+        </div>
+      </label>
+      <button type="submit" class="btn btn-primary btn-full">Sign In →</button>
+    </form>
+
+    <p class="auth-switch">
+      Don't have an account? <a href="/register">Create one</a>
+    </p>
+  </div>
+
+  <div class="auth-side">
+    <div class="auth-feature">
+      <div class="feature-icon" style="background:rgba(99,102,241,0.15)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M10 2L12.5 7.5H18L13.5 11L15.5 17L10 13.5L4.5 17L6.5 11L2 7.5H7.5L10 2Z" fill="#6366f1"/>
+        </svg>
+      </div>
+      <div>
+        <div class="feature-title">43 sensors & actuators</div>
+        <div class="feature-desc">Pick from an A–Z component library</div>
+      </div>
+    </div>
+    <div class="auth-feature">
+      <div class="feature-icon" style="background:rgba(16,185,129,0.15)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="7" stroke="#10b981" stroke-width="2"/>
+          <path d="M10 6v4l3 2" stroke="#10b981" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="feature-title">Live readings via SSE</div>
+        <div class="feature-desc">No page refresh — data streams in real time</div>
+      </div>
+    </div>
+    <div class="auth-feature">
+      <div class="feature-icon" style="background:rgba(239,68,68,0.15)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <rect x="3" y="9" width="14" height="9" rx="2" stroke="#ef4444" stroke-width="1.5"/>
+          <path d="M7 9V6a3 3 0 016 0v3" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="feature-title">API key per project</div>
+        <div class="feature-desc">Secure Arduino authentication</div>
+      </div>
+    </div>
+    <div class="auth-feature">
+      <div class="feature-icon" style="background:rgba(245,158,11,0.15)">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M3 17l4-4 4 4 6-10" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="feature-title">History charts & CSV export</div>
+        <div class="feature-desc">Visualise and download your data</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function togglePw() {
+  const pw = document.getElementById('pw');
+  const btn = document.querySelector('.pw-toggle');
+  if (pw.type === 'password') { pw.type = 'text'; btn.textContent = 'Hide'; }
+  else { pw.type = 'password'; btn.textContent = 'Show'; }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Register — IoTHub{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <svg width="40" height="40" viewBox="0 0 28 28" fill="none">
+        <rect width="28" height="28" rx="8" fill="#6366f1"/>
+        <circle cx="9" cy="9" r="3" fill="white" opacity="0.9"/>
+        <circle cx="19" cy="9" r="3" fill="white" opacity="0.6"/>
+        <circle cx="9" cy="19" r="3" fill="white" opacity="0.6"/>
+        <circle cx="19" cy="19" r="3" fill="white" opacity="0.9"/>
+        <line x1="9" y1="9" x2="19" y2="9" stroke="white" stroke-width="1.5" opacity="0.4"/>
+        <line x1="9" y1="19" x2="19" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+        <line x1="9" y1="9" x2="9" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+        <line x1="19" y1="9" x2="19" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+      </svg>
+      <span class="auth-logo-text">IoT<strong>Hub</strong></span>
+    </div>
+    <h1 class="auth-title">Create account</h1>
+    <p class="auth-sub">Start connecting your devices</p>
+
+    {% if error %}
+    <div class="auth-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/register" class="auth-form">
+      <label>
+        <span>Username</span>
+        <input type="text" name="username" placeholder="myusername" required autofocus
+               pattern="[A-Za-z0-9_]+" title="Letters, numbers, underscores only">
+      </label>
+      <label>
+        <span>Email</span>
+        <input type="email" name="email" placeholder="you@example.com" required>
+      </label>
+      <label>
+        <span>Password</span>
+        <div class="pw-wrap">
+          <input type="password" name="password" id="pw" placeholder="Min 6 characters" required minlength="6">
+          <button type="button" class="pw-toggle" onclick="togglePw()">Show</button>
+        </div>
+      </label>
+      <label>
+        <span>Confirm password</span>
+        <input type="password" name="confirm" id="pw2" placeholder="Repeat password" required>
+      </label>
+
+      <div class="pw-strength" id="strength-bar" style="display:none">
+        <div class="strength-fill" id="strength-fill"></div>
+      </div>
+      <div class="pw-strength-label" id="strength-label"></div>
+
+      <button type="submit" class="btn btn-primary btn-full">Create Account →</button>
+    </form>
+
+    <p class="auth-switch">
+      Already have an account? <a href="/login">Sign in</a>
+    </p>
+  </div>
+
+  <div class="auth-side">
+    <h2 style="font-size:1.25rem;font-weight:600;margin-bottom:1.5rem;color:var(--text)">
+      Your projects, your data
+    </h2>
+    <p style="color:var(--text-muted);line-height:1.8;font-size:14px">
+      Each account gets isolated projects. Your sensors, readings, and dashboards are private — no one else can see or control your devices.
+    </p>
+    <div class="auth-checklist">
+      <div class="check-item">✓ Private project isolation</div>
+      <div class="check-item">✓ API key per project for Arduino</div>
+      <div class="check-item">✓ Unlimited projects & readings</div>
+      <div class="check-item">✓ CSV export of all sensor data</div>
+      <div class="check-item">✓ Real-time SSE updates</div>
+    </div>
+  </div>
+</div>
+<script>
+function togglePw() {
+  const pw = document.getElementById('pw');
+  const btn = document.querySelector('.pw-toggle');
+  if (pw.type === 'password') { pw.type = 'text'; btn.textContent = 'Hide'; }
+  else { pw.type = 'password'; btn.textContent = 'Show'; }
+}
+document.getElementById('pw').addEventListener('input', function() {
+  const v = this.value;
+  const bar = document.getElementById('strength-bar');
+  const fill = document.getElementById('strength-fill');
+  const label = document.getElementById('strength-label');
+  if (!v) { bar.style.display='none'; label.textContent=''; return; }
+  bar.style.display='block';
+  let score = 0;
+  if (v.length >= 8) score++;
+  if (/[A-Z]/.test(v)) score++;
+  if (/[0-9]/.test(v)) score++;
+  if (/[^A-Za-z0-9]/.test(v)) score++;
+  const colors = ['#ef4444','#f59e0b','#10b981','#6366f1'];
+  const labels = ['Weak','Fair','Good','Strong'];
+  fill.style.width = ((score/4)*100)+'%';
+  fill.style.background = colors[score-1] || '#ef4444';
+  label.textContent = labels[score-1] || 'Too short';
+  label.style.color = colors[score-1] || '#ef4444';
+});
+</script>
+{% endblock %}

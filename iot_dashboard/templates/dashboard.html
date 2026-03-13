@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} — IoTHub{% endblock %}
+
+{% block nav_extra %}
+<span class="nav-project-id">📡 {{ project.id }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <div>
+    <h1 class="dash-title">{{ project.name }}</h1>
+    <div class="dash-meta">
+      Project ID: <code>{{ project.id }}</code>
+      <span class="status-dot" id="conn-dot" title="Waiting for data"></span>
+      <span id="conn-label">Waiting for device…</span>
+      <span class="api-key-badge" title="API Key" onclick="showApiKey()">🔑 API</span>
+    </div>
+  </div>
+  <div class="dash-actions">
+    <a href="/project/{{ project.id }}/settings" class="btn btn-outline">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 1v2M8 13v2M1 8h2M13 8h2M2.93 2.93l1.41 1.41M11.66 11.66l1.41 1.41M2.93 13.07l1.41-1.41M11.66 4.34l1.41-1.41" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Settings
+    </a>
+    <a href="/arduino/{{ project.id }}" class="btn btn-outline">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <rect x="2" y="2" width="12" height="12" rx="3" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M5 8h6M8 5v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Arduino Code
+    </a>
+    <button class="btn btn-primary" onclick="openLibraryModal()">
+      + Add Component
+    </button>
+  </div>
+</div>
+
+<!-- Live Stats Bar -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <span class="stat-value" id="stat-count">{{ components|length }}</span>
+    <span class="stat-label">Components</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-value" id="stat-sensors">{{ components|selectattr('category','eq','sensor')|list|length }}</span>
+    <span class="stat-label">Sensors</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-value" id="stat-actuators">{{ components|selectattr('category','eq','actuator')|list|length }}</span>
+    <span class="stat-label">Actuators</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-value" id="stat-updates">0</span>
+    <span class="stat-label">Updates Today</span>
+  </div>
+</div>
+
+<!-- Component Cards Grid -->
+<div class="components-grid" id="components-grid">
+{% if components %}
+  {% for comp in components %}
+  <div class="comp-card" id="card-{{ comp.component_id }}" data-type="{{ comp.control_type }}" data-id="{{ comp.component_id }}">
+    <div class="comp-card-header" style="border-top: 4px solid {{ comp.color }}">
+      <div class="comp-badge {% if comp.category == 'sensor' %}badge-sensor{% else %}badge-actuator{% endif %}">
+        {{ comp.category }}
+      </div>
+      <div class="comp-menu">
+        <button class="icon-btn" onclick="toggleMenu('{{ comp.component_id }}')" title="Options">⋮</button>
+        <div class="dropdown" id="menu-{{ comp.component_id }}">
+          <button onclick="startRename('{{ comp.component_id }}')">✏️ Rename</button>
+          <button onclick="openHistory('{{ comp.component_id }}', '{{ comp.custom_name or comp.name }}')">📊 History</button>
+          <a href="/arduino/{{ project.id }}" style="display:block;padding:8px 14px;text-decoration:none;color:inherit;">💻 Arduino Code</a>
+          <button onclick="removeComponent('{{ comp.component_id }}')" class="danger">🗑 Remove</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="comp-card-body">
+      <div class="comp-name" id="name-{{ comp.component_id }}">
+        {{ comp.custom_name or comp.name }}
+      </div>
+      <div class="comp-id-label">{{ comp.component_id }}</div>
+
+      {% if comp.category == 'sensor' %}
+      <!-- Sensor: show live value -->
+      <div class="comp-value-area">
+        <div class="comp-value" id="val-{{ comp.component_id }}">
+          {{ readings.get(comp.component_id, {}).get('value', '—') }}
+        </div>
+        <div class="comp-unit">{{ comp.unit }}</div>
+      </div>
+      <div class="comp-time" id="time-{{ comp.component_id }}">
+        {{ readings.get(comp.component_id, {}).get('recorded_at', '')[:19] or 'No data yet' }}
+      </div>
+
+      {% elif comp.control_type == 'toggle' %}
+      <!-- Toggle actuator -->
+      <div class="comp-control">
+        <div class="comp-value" id="val-{{ comp.component_id }}">
+          {{ 'ON' if readings.get(comp.component_id, {}).get('value') == '1' else 'OFF' }}
+        </div>
+        <button class="toggle-btn {% if readings.get(comp.component_id, {}).get('value') == '1' %}active{% endif %}"
+                id="toggle-{{ comp.component_id }}"
+                onclick="sendToggle('{{ comp.component_id }}', this)">
+          <span class="toggle-thumb"></span>
+        </button>
+      </div>
+
+      {% elif comp.control_type == 'slider' %}
+      <!-- Slider actuator -->
+      <div class="comp-control-slider">
+        <div class="comp-value" id="val-{{ comp.component_id }}">
+          {{ readings.get(comp.component_id, {}).get('value', comp.min_val) }}
+        </div>
+        <div class="comp-unit">{{ comp.unit }}</div>
+        <input type="range"
+               min="{{ comp.min_val }}" max="{{ comp.max_val }}"
+               value="{{ readings.get(comp.component_id, {}).get('value', comp.min_val) }}"
+               class="slider"
+               oninput="sliderInput('{{ comp.component_id }}', this.value)"
+               onchange="sendSlider('{{ comp.component_id }}', this.value)">
+        <div class="slider-labels">
+          <span>{{ comp.min_val|int }}{{ comp.unit }}</span>
+          <span>{{ comp.max_val|int }}{{ comp.unit }}</span>
+        </div>
+      </div>
+
+      {% elif comp.control_type == 'text' %}
+      <!-- Text actuator (LCD) -->
+      <div class="comp-control-text">
+        <textarea id="text-{{ comp.component_id }}" placeholder="Type message…" rows="2"
+                  maxlength="80"></textarea>
+        <button class="btn btn-sm btn-primary" onclick="sendText('{{ comp.component_id }}')">Send</button>
+      </div>
+
+      {% elif comp.control_type == 'color' %}
+      <!-- Color picker (LED strip) -->
+      <div class="comp-control-color">
+        <input type="color" id="color-{{ comp.component_id }}" value="#ff0000"
+               onchange="sendColor('{{ comp.component_id }}', this.value)">
+        <span>Pick color</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Rename input (hidden) -->
+    <div class="rename-bar" id="rename-{{ comp.component_id }}" style="display:none">
+      <input type="text" id="rname-{{ comp.component_id }}"
+             value="{{ comp.custom_name or comp.name }}" placeholder="Custom name">
+      <button class="btn btn-sm btn-primary"
+              onclick="saveRename('{{ comp.component_id }}')">Save</button>
+      <button class="btn btn-sm" onclick="cancelRename('{{ comp.component_id }}')">Cancel</button>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty-state">
+    <div class="empty-icon">📡</div>
+    <h3>No components yet</h3>
+    <p>Click <strong>+ Add Component</strong> to pick sensors and actuators from the library.</p>
+  </div>
+{% endif %}
+</div>
+
+<!-- ── Library Modal ── -->
+<div class="modal-overlay" id="library-modal" style="display:none" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Component Library</h2>
+      <button class="icon-btn" onclick="closeLibraryModal()">✕</button>
+    </div>
+    <div class="modal-search">
+      <input type="text" id="lib-search" placeholder="Search components…" oninput="filterLibrary(this.value)">
+      <div class="lib-filters">
+        <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+        <button class="filter-btn" onclick="setFilter('sensor', this)">Sensors</button>
+        <button class="filter-btn" onclick="setFilter('actuator', this)">Actuators</button>
+      </div>
+    </div>
+    <div class="lib-grid" id="lib-grid">
+      <div class="loading">Loading library…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── History Modal ── -->
+<div class="modal-overlay" id="history-modal" style="display:none" onclick="closeModal(event)">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h2 id="history-title">History</h2>
+      <button class="icon-btn" onclick="document.getElementById('history-modal').style.display='none'">✕</button>
+    </div>
+    <canvas id="history-chart" height="200"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+  const PROJECT_ID = "{{ project.id }}";
+  const PROJECT_API_KEY = "{{ project.api_key }}";
+  
+  function showApiKey() {
+    alert('API Key: ' + PROJECT_API_KEY + '\n\nUse this in your Arduino code!');
+  }
+</script>
+{% endblock %}

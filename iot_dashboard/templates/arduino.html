@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}Arduino Code — {{ project.id }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Arduino / ESP32 Code</h1>
+  <p>Generated for project <code>{{ project.id }}</code>. Copy and paste into your Arduino IDE.</p>
+</div>
+
+<div class="arduino-layout">
+
+  <!-- Wiring Guide -->
+  <div class="card">
+    <h2 style="margin-bottom:1rem">📋 Components in this project</h2>
+    {% if components %}
+    <table class="comp-table">
+      <thead><tr><th>Component</th><th>ID</th><th>Type</th><th>Label</th></tr></thead>
+      <tbody>
+      {% for c in components %}
+      <tr>
+        <td>{{ c.name }}</td>
+        <td><code>{{ c.component_id }}</code></td>
+        <td><span class="comp-badge {% if c.category == 'sensor' %}badge-sensor{% else %}badge-actuator{% endif %}">{{ c.category }}</span></td>
+        <td>{{ c.custom_name or c.name }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--text-muted)">No components added yet. Go to the dashboard and add components first.</p>
+    {% endif %}
+  </div>
+
+  <!-- Code blocks -->
+  <div class="code-section">
+    <div class="code-tabs">
+      <button class="code-tab active" onclick="showTab('esp32')">ESP32 / ESP8266 (WiFi)</button>
+      <button class="code-tab" onclick="showTab('uno')">Arduino Uno (Ethernet)</button>
+      <button class="code-tab" onclick="showTab('api')">Raw API Reference</button>
+    </div>
+
+    <!-- ESP32 -->
+    <div class="code-block-wrap" id="tab-esp32">
+      <div class="code-toolbar">
+        <span>ESP32 / ESP8266 — WiFi over HTTP</span>
+        <button onclick="copyCode('code-esp32')">📋 Copy</button>
+      </div>
+      <pre id="code-esp32"><code>#include &lt;WiFi.h&gt;
+#include &lt;HTTPClient.h&gt;
+#include &lt;ArduinoJson.h&gt;
+
+// ── Configuration ──────────────────────────────
+const char* WIFI_SSID     = "YOUR_WIFI_SSID";
+const char* WIFI_PASS     = "YOUR_WIFI_PASSWORD";
+const char* SERVER_URL    = "http://YOUR_SERVER_IP:5000";
+const char* PROJECT_ID    = "{{ project.id }}";
+const char* API_KEY       = "{{ project.api_key }}";
+const int   SEND_INTERVAL = 5000;  // ms between readings
+
+// ── Setup ──────────────────────────────────────
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500); Serial.print(".");
+  }
+  Serial.println("\nConnected: " + WiFi.localIP().toString());
+}
+
+// ── Send readings ───────────────────────────────
+void sendReadings() {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  StaticJsonDocument&lt;1024&gt; doc;
+  doc["project_id"] = PROJECT_ID;
+  JsonArray readings = doc.createNestedArray("readings");
+
+{% for c in components %}{% if c.category == 'sensor' %}
+  // {{ c.name }}{% if c.custom_name %} ({{ c.custom_name }}){% endif %}
+
+  {
+    JsonObject r = readings.createNestedObject();
+    r["component_id"] = "{{ c.component_id }}";
+    r["value"] = read_{{ c.component_id | replace('-','_') }}();  // <-- implement this
+  }
+{% endif %}{% endfor %}
+
+  String body;
+  serializeJson(doc, body);
+
+  HTTPClient http;
+  http.begin(String(SERVER_URL) + "/api/data");
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-API-Key", API_KEY);
+  int code = http.POST(body);
+
+  // Handle commands returned in response
+  if (code == 200) {
+    String resp = http.getString();
+    StaticJsonDocument&lt;512&gt; resp_doc;
+    deserializeJson(resp_doc, resp);
+    JsonArray cmds = resp_doc["commands"];
+    for (JsonObject cmd : cmds) {
+      handleCommand(cmd["component_id"].as&lt;String&gt;(),
+                    cmd["action"].as&lt;String&gt;(),
+                    cmd["value"].as&lt;String&gt;());
+    }
+  }
+  http.end();
+}
+
+// ── Handle actuator commands ────────────────────
+void handleCommand(String cid, String action, String value) {
+  Serial.println("CMD: " + cid + " | " + action + " = " + value);
+{% for c in components %}{% if c.category == 'actuator' %}
+  if (cid == "{{ c.component_id }}") {
+    // {{ c.custom_name or c.name }} — {{ c.control_type }}
+    {% if c.control_type == 'toggle' %}
+    bool on = (value == "1" || action == "on");
+    digitalWrite(PIN_{{ c.component_id | upper | replace('-','_') }}, on ? HIGH : LOW);
+    {% elif c.control_type == 'slider' %}
+    int v = value.toInt();
+    analogWrite(PIN_{{ c.component_id | upper | replace('-','_') }}, map(v, {{ c.min_val|int }}, {{ c.max_val|int }}, 0, 255));
+    {% elif c.control_type == 'text' %}
+    // Send value string to LCD
+    // lcd.clear(); lcd.print(value);
+    {% else %}
+    // Handle: {{ action }} = {{ '{{ value }}' }}
+    {% endif %}
+    return;
+  }
+{% endfor %}{% endfor %}
+}
+
+// ── Sensor read stubs ─── implement these ───────
+{% for c in components %}{% if c.category == 'sensor' %}
+float read_{{ c.component_id | replace('-','_') }}() {
+  // TODO: Read {{ c.name }}
+  // Unit: {{ c.unit or 'raw' }}
+  return 0.0;
+}
+{% endfor %}{% endfor %}
+
+// ── Send heartbeat (optional) ──────────────────────
+void sendHeartbeat() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  
+  StaticJsonDocument<256> doc;
+  doc["project_id"] = PROJECT_ID;
+  
+  String body;
+  serializeJson(doc, body);
+  
+  HTTPClient http;
+  http.begin(String(SERVER_URL) + "/api/heartbeat");
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-API-Key", API_KEY);
+  http.POST(body);
+  http.end();
+}
+
+// ── Main loop ──────────────────────────────────
+void loop() {
+  sendReadings();
+  // Send heartbeat every 60 seconds
+  static unsigned long lastHeartbeat = 0;
+  if (millis() - lastHeartbeat > 60000) {
+    sendHeartbeat();
+    lastHeartbeat = millis();
+  }
+  delay(SEND_INTERVAL);
+}</code></pre>
+    </div>
+
+    <!-- Uno Ethernet -->
+    <div class="code-block-wrap" id="tab-uno" style="display:none">
+      <div class="code-toolbar">
+        <span>Arduino Uno + Ethernet Shield</span>
+        <button onclick="copyCode('code-uno')">📋 Copy</button>
+      </div>
+      <pre id="code-uno"><code>#include &lt;Ethernet.h&gt;
+#include &lt;EthernetClient.h&gt;
+
+byte mac[]        = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xED };
+IPAddress server(192, 168, 1, 100);  // your server IP
+const int PORT    = 5000;
+const char* PID   = "{{ project.id }}";
+const char* APIK  = "{{ project.api_key }}";
+
+EthernetClient client;
+
+void setup() {
+  Serial.begin(9600);
+  Ethernet.begin(mac);
+  delay(1000);
+}
+
+void loop() {
+  String body = "{\"project_id\":\"";
+  body += PID;
+  body += "\",\"readings\":[";
+{% for c in components %}{% if c.category == 'sensor' %}
+  body += "{\"component_id\":\"{{ c.component_id }}\",\"value\":\"";
+  body += String(read_{{ c.component_id | replace('-','_') }}());
+  body += "\"}{% if not loop.last %},{% endif %}";
+{% endfor %}{% endfor %}
+  body += "]}";
+
+  if (client.connect(server, PORT)) {
+    client.println("POST /api/data HTTP/1.1");
+    client.println("Content-Type: application/json");
+    client.println("X-API-Key: " + String(APIK));
+    client.print("Content-Length: "); client.println(body.length());
+    client.println("Connection: close");
+    client.println();
+    client.println(body);
+  }
+  client.stop();
+  delay(5000);
+}</code></pre>
+    </div>
+
+    <!-- API Reference -->
+    <div class="code-block-wrap" id="tab-api" style="display:none">
+      <div class="code-toolbar"><span>REST API Reference</span></div>
+      <pre><code>POST /api/data
+X-API-Key: {{ project.api_key }}
+Content-Type: application/json
+
+{
+  "project_id": "{{ project.id }}",
+  "readings": [
+    { "component_id": "dht11",       "value": "24.5" },
+    { "component_id": "motion_pir",  "value": "1"    }
+  ]
+}
+
+Response 200:
+{
+  "status": "ok",
+  "commands": [
+    { "id": 1, "component_id": "relay_module", "action": "set", "value": "1" }
+  ]
+}
+
+──────────────────────────────────────────────────────
+POST /api/heartbeat
+X-API-Key: {{ project.api_key }}
+Content-Type: application/json
+
+{ "project_id": "{{ project.id }}" }
+→ Updates last_seen timestamp (for online/offline status)
+
+──────────────────────────────────────────────────────
+GET /api/commands/{{ project.id }}
+→ Returns and marks-as-sent all pending actuator commands
+
+GET /api/history/{{ project.id }}/{component_id}?limit=50
+→ Returns last N readings as [{value, t}]
+
+POST /api/control
+{ "project_id": "{{ project.id }}", "component_id": "relay_module",
+  "action": "set", "value": "1" }
+→ Queues a command; Arduino picks it up on next /api/data call</code></pre>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function showTab(id) {
+  ['esp32','uno','api'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t === id ? '' : 'none';
+  });
+  document.querySelectorAll('.code-tab').forEach((b,i) => {
+    b.classList.toggle('active', ['esp32','uno','api'][i] === id);
+  });
+}
+function copyCode(id) {
+  const text = document.getElementById(id).innerText;
+  navigator.clipboard.writeText(text).then(() => alert('Copied!'));
+}
+</script>
+{% endblock %}

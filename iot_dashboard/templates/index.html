@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}IoTHub — Projects{% endblock %}
+{% block content %}
+<div class="hero">
+  <div class="hero-text">
+    <h1>Welcome back, {{ user.username }}</h1>
+    <p>Manage your IoT projects. Connect Arduino or ESP32 devices, monitor live sensor readings, and control actuators from anywhere.</p>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-pill"><span class="stat-num">43</span><span class="stat-lbl">Components</span></div>
+    <div class="stat-pill"><span class="stat-num">{{ projects|length }}</span><span class="stat-lbl">Projects</span></div>
+  </div>
+</div>
+
+<div class="page-grid">
+  <div class="card card-create">
+    <div class="card-header">
+      <div class="card-icon" style="background:#6366f1">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </div>
+      <h2>New Project</h2>
+    </div>
+    <p class="card-desc">Create a project, add components, then connect your device using the generated Arduino code + API key.</p>
+    <form action="/project/new" method="POST" class="create-form">
+      <label>Project name<input type="text" name="name" placeholder="e.g. Greenhouse Monitor" required></label>
+      <label>Project ID <span class="hint">(alphanumeric, used in Arduino code)</span>
+        <input type="text" name="project_id" placeholder="e.g. GREENHOUSE01"
+               pattern="[A-Za-z0-9\-_]+" maxlength="20" required
+               style="font-family:'JetBrains Mono',monospace;">
+      </label>
+      <button type="submit" class="btn btn-primary">Create Project →</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon" style="background:#10b981">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="white" stroke-width="2"/><path d="M10 7v3l2 2" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <h2>Jump to Project</h2>
+    </div>
+    <p class="card-desc">Open any of your projects directly by ID.</p>
+    <form class="create-form" onsubmit="openProject(event)">
+      <label>Project ID<input type="text" id="open-pid" placeholder="e.g. GREENHOUSE01" style="font-family:'JetBrains Mono',monospace;"></label>
+      <button type="submit" class="btn btn-success">Open Dashboard →</button>
+    </form>
+  </div>
+</div>
+
+{% if projects %}
+<section class="projects-section">
+  <h2 class="section-title">Your Projects</h2>
+  <div class="projects-grid">
+    {% for p in projects %}
+    <div class="project-card-wrap">
+      <a href="/dashboard/{{ p.id }}" class="project-card">
+        <div class="project-card-id">{{ p.id }}</div>
+        <div class="project-card-name" id="pname-{{ p.id }}">{{ p.name }}</div>
+        <div class="project-card-date">Created {{ p.created_at[:10] }}</div>
+        {% if p.last_seen %}
+        <div class="project-last-seen">
+          {% if p.is_online %}
+          <span class="dot-live" style="background:var(--success)"></span>
+          Online - {{ p.last_seen[:16].replace('T',' ') }}
+          {% else %}
+          <span class="dot-live" style="background:var(--danger)"></span>
+          Offline - Last seen {{ p.last_seen[:16].replace('T',' ') }}
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="project-last-seen" style="color:var(--text-dim)">No data yet</div>
+        {% endif %}
+        <div class="project-card-arrow">→</div>
+      </a>
+      <div class="project-actions">
+        <button class="btn btn-sm btn-outline" onclick="renameProject('{{ p.id }}')">Rename</button>
+        <form action="/project/{{ p.id }}/delete" method="POST" onsubmit="return confirm('Delete project {{ p.id }} and all its data?')">
+          <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<div class="empty-state" style="margin-top:3rem">
+  <div class="empty-icon">📡</div>
+  <h3>No projects yet</h3>
+  <p>Create your first project above to get started.</p>
+</div>
+{% endif %}
+
+<script>
+function openProject(e) {
+  e.preventDefault();
+  const pid = document.getElementById('open-pid').value.trim().toUpperCase();
+  if (pid) window.location.href = '/dashboard/' + pid;
+}
+async function renameProject(pid) {
+  const current = document.getElementById('pname-'+pid).textContent;
+  const name = prompt('New project name:', current);
+  if (!name || !name.trim() || name.trim() === current) return;
+  const res = await apiFetch('/project/'+pid+'/rename', {method:'POST', body:JSON.stringify({name:name.trim()})});
+  if (res.status === 'ok') document.getElementById('pname-'+pid).textContent = res.name;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}IoTHub{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+{% if session.get('user_id') %}
+<nav class="navbar">
+  <a href="/" class="nav-brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="8" fill="#6366f1"/>
+      <circle cx="9" cy="9" r="3" fill="white" opacity="0.9"/>
+      <circle cx="19" cy="9" r="3" fill="white" opacity="0.6"/>
+      <circle cx="9" cy="19" r="3" fill="white" opacity="0.6"/>
+      <circle cx="19" cy="19" r="3" fill="white" opacity="0.9"/>
+      <line x1="9" y1="9" x2="19" y2="9" stroke="white" stroke-width="1.5" opacity="0.4"/>
+      <line x1="9" y1="19" x2="19" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+      <line x1="9" y1="9" x2="9" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+      <line x1="19" y1="9" x2="19" y2="19" stroke="white" stroke-width="1.5" opacity="0.4"/>
+    </svg>
+    <span>IoT<strong>Hub</strong></span>
+  </a>
+  <div class="nav-links">
+    {% block nav_extra %}{% endblock %}
+    <a href="/" class="nav-link">Projects</a>
+    <a href="/library" class="nav-link">Library</a>
+    <div class="nav-user">
+      <div class="nav-avatar">{{ session.get('username','?')[0].upper() }}</div>
+      <span class="nav-username">{{ session.get('username','') }}</span>
+      <a href="/logout" class="nav-link nav-logout">Sign out</a>
+    </div>
+  </div>
+</nav>
+{% endif %}
+<main class="main-content {% if not session.get('user_id') %}main-auth{% endif %}">
+  {% block content %}{% endblock %}
+</main>
+<script>
+async function apiFetch(url, opts={}) {
+  const r = await fetch(url, { headers:{'Content-Type':'application/json'}, ...opts });
+  return r.json();
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

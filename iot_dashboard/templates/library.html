@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Component Library — IoTHub{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Component Library</h1>
+  <p>{{ components|length }} sensors and actuators — listed alphabetically. Click any to see details.</p>
+  <div class="lib-filters" style="margin-top:1rem">
+    <input type="text" id="lib-search" placeholder="Search…" oninput="filterComponents(this.value)"
+           style="padding:8px 14px;border-radius:8px;border:1.5px solid var(--border);font-size:14px;width:260px">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('sensor',this)">Sensors</button>
+    <button class="filter-btn" onclick="setFilter('actuator',this)">Actuators</button>
+  </div>
+</div>
+
+<div class="library-grid" id="lib-grid">
+{% for c in components %}
+<div class="lib-card" data-cat="{{ c.category }}" data-name="{{ c.name|lower }}">
+  <div class="lib-card-color" style="background:{{ c.color }}"></div>
+  <div class="lib-card-body">
+    <div class="lib-card-top">
+      <span class="comp-badge {% if c.category == 'sensor' %}badge-sensor{% else %}badge-actuator{% endif %}">
+        {{ c.category }}
+      </span>
+      <span class="lib-control-tag">{{ c.control_type }}</span>
+    </div>
+    <div class="lib-card-name">{{ c.name }}</div>
+    <div class="lib-card-id">{{ c.id }}</div>
+    <div class="lib-card-desc">{{ c.description }}</div>
+    <div class="lib-card-meta">
+      {% if c.unit %}<span class="meta-pill">Unit: {{ c.unit }}</span>{% endif %}
+      {% if c.min_val != 0 or c.max_val != 0 %}
+      <span class="meta-pill">Range: {{ c.min_val|int }} – {{ c.max_val|int }}</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+
+<script>
+let activeFilter = 'all';
+function filterComponents(q) {
+  const lq = q.toLowerCase();
+  document.querySelectorAll('.lib-card').forEach(card => {
+    const nameMatch = card.dataset.name.includes(lq);
+    const catMatch  = activeFilter === 'all' || card.dataset.cat === activeFilter;
+    card.style.display = (nameMatch && catMatch) ? '' : 'none';
+  });
+}
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterComponents(document.getElementById('lib-search').value);
+}
+</script>
+{% endblock %}
